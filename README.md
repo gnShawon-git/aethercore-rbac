@@ -13,11 +13,23 @@
   <a href="https://ai.google.dev/" target="_blank" rel="noopener noreferrer">
     <img src="https://img.shields.io/badge/AI-Google_Gemini-4285F4?style=for-the-badge&logo=google&logoColor=white" alt="Gemini API" />
   </a>
+  <a href="https://modelcontextprotocol.io/" target="_blank" rel="noopener noreferrer">
+    <img src="https://img.shields.io/badge/Protocol-MCP_Ready-6366F1?style=for-the-badge" alt="MCP Ready" />
+  </a>
 </p>
 
-An end-to-end Retrieval-Augmented Generation (RAG) enterprise assistant built with **Pre-Retrieval Role-Based Access Control (RBAC)**. Rather than relying on fragile system-prompt instructions to prevent an LLM from revealing confidential data, access permissions are enforced **inside the vector database query layer** before retrieval occurs—guaranteeing that unauthorized records never enter the model's context window.
+An end-to-end Retrieval-Augmented Generation (RAG) enterprise assistant built with **Pre-Retrieval Role-Based Access Control (RBAC)**, packaged as a **live web application**, a **Model Context Protocol (MCP) server**, and a **portable AI coding agent skill**.
+
+Rather than relying on fragile system-prompt instructions to prevent an LLM from revealing confidential data, access permissions are enforced **inside the vector database query layer** before retrieval occurs—guaranteeing that unauthorized records never enter the model's context window.
 
 **Live Production App:** <a href="https://shawon-prototype.vercel.app/" target="_blank" rel="noopener noreferrer">https://shawon-prototype.vercel.app/</a>
+
+## Live Interface Preview
+
+| Customer Mode | Manager Mode |
+| :---: | :---: |
+| ![Customer mode interface](assets/customer-mode.png) | ![Manager mode interface](assets/manager-mode.png) |
+| Public scope · 3/5 categories | PIN-unlocked scope · 5/5 categories |
 
 ---
 
@@ -27,9 +39,9 @@ An end-to-end Retrieval-Augmented Generation (RAG) enterprise assistant built wi
 In a naive RAG pipeline, all company documents are embedded into a single vector index. If a customer asks *"What is our gross margin or maximum discount floor?"*, semantic search retrieves internal financial documents and passes them into the LLM prompt, relying on a rule like *"Do not share financial data with customers."* That approach is vulnerable to prompt injection, indirect summarization leaks, and accidental disclosure.
 
 ### The Pre-Retrieval RBAC Solution
-This system separates **authorization** from **generation**:
+This system separates **authorization** from **generation** across both the web API and the MCP agent tool:
 1. **Metadata Tagging at Ingestion (`seed.py`):** Every knowledge chunk is indexed with explicit governance metadata (`category` and `access`: `"public"` vs. `"restricted"`).
-2. **Server-Side Authentication Gate (`api/index.py`):** Requests claiming `manager` privileges are validated against a server-side `MANAGER_PIN` before any vector query executes.
+2. **Server-Side Authentication Gate (`api/index.py` & `mcp_server.py`):** Requests claiming `manager` privileges are validated against `MANAGER_PIN` before any vector query executes.
 3. **Database-Level Filtering (`Qdrant Cloud`):** Customer queries inject a mandatory `models.Filter` (`access == "public"`) directly into `qdrant.query_points()`. Restricted vectors are mathematically excluded from similarity scoring and never leave Qdrant.
 4. **Transparent Auditability (`public/index.html`):** Every response returns a retrieval audit trail showing the active permission scope (`3/5` vs. `5/5` categories) and the exact Qdrant categories searched.
 
@@ -37,40 +49,56 @@ This system separates **authorization** from **generation**:
 
 ## 2. System Architecture & Request Lifecycle
 
-```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│                        FRONTEND (public/index.html)                     │
-│  • Role Selector: Customer (Public) vs. Manager / Owner (Restricted)    │
-│  • Instant PIN Verification (/api/verify-pin) & Session Lock/Unlock UI  │
-│  • Live Retrieval Audit Badges per Response                             │
-└───────────────────┬─────────────────────────────────┬───────────────────┘
-                    │ POST /api/verify-pin            │ POST /api/chat
-                    ▼                                 ▼
-┌───────────────────────────────────┐ ┌───────────────────────────────────┐
-│      SERVER-SIDE PIN GATE         │ │      FASTAPI RAG PIPELINE         │
-│  • Compares input vs MANAGER_PIN  │ │  1. Validates role & Manager PIN  │
-│  • Returns 401 on mismatch        │ │  2. Embeds query via Gemini       │
-└───────────────────────────────────┘ │     (gemini-embedding-001)        │
-                                      └─────────────────┬─────────────────┘
-                                                        │
-                                                        ▼
-                                      ┌───────────────────────────────────┐
-                                      │    QDRANT CLOUD VECTOR SEARCH     │
-                                      │  • Customer: filter access=public │
-                                      │    (top_k = 3, 3/5 categories)    │
-                                      │  • Manager:  unfiltered           │
-                                      │    (top_k = 5, 5/5 categories)    │
-                                      └─────────────────┬─────────────────┘
-                                                        │ Authorized Context
-                                                        ▼
-                                      ┌───────────────────────────────────┐
-                                      │   RESILIENT GEMINI GENERATION     │
-                                      │  • Role-specific system prompt    │
-                                      │  • Primary: gemini-3.5-flash-lite │
-                                      │  • Auto-retry + Fallback:         │
-                                      │    gemini-3.8-flash               │
-                                      └───────────────────────────────────┘
+```mermaid
+flowchart LR
+    UI["Web UI + MCP Server"] --> PIN["FastAPI PIN Gate"]
+    PIN --> QD["Qdrant Cloud Pre-Retrieval Filter"]
+
+    QD --> PUBLIC["Customer · Public 3/5"]
+    QD --> MANAGER["Manager · Full 5/5"]
+    PUBLIC --> GEMINI["Gemini Multi-Model Fallback"]
+    MANAGER --> GEMINI
+
+    classDef entry fill:#2563eb,color:#ffffff,stroke:#60a5fa,stroke-width:2px
+    classDef gate fill:#d97706,color:#ffffff,stroke:#fbbf24,stroke-width:2px
+    classDef vector fill:#7c3aed,color:#ffffff,stroke:#a78bfa,stroke-width:2px
+    classDef public fill:#059669,color:#ffffff,stroke:#34d399,stroke-width:2px
+    classDef manager fill:#dc2626,color:#ffffff,stroke:#f87171,stroke-width:2px
+    classDef model fill:#4338ca,color:#ffffff,stroke:#818cf8,stroke-width:2px
+
+    class UI entry
+    class PIN gate
+    class QD vector
+    class PUBLIC public
+    class MANAGER manager
+    class GEMINI model
 ```
+
+```mermaid
+sequenceDiagram
+    actor Customer
+    participant UI as Web UI / MCP Client
+    participant API as FastAPI PIN Gate
+    participant Q as Qdrant Cloud
+    actor Manager
+
+    Customer->>UI: Ask restricted question
+    UI->>API: POST chat role=customer
+    API->>Q: Retrieve with access=public filter
+    Q-->>API: 3 public category matches
+    API-->>UI: Access-safe response
+    UI-->>Customer: Restricted data rejected
+
+    Manager->>UI: Enter PIN and ask restricted question
+    UI->>API: POST verify-pin
+    API-->>UI: PIN accepted · 5/5 scope
+    UI->>API: POST chat role=manager
+    API->>Q: Retrieve with no restricted-data filter
+    Q-->>API: 5 authorized category matches
+    API-->>UI: Grounded executive response
+    UI-->>Manager: Full restricted retrieval unlocked
+```
+
 
 ---
 
@@ -88,7 +116,61 @@ The knowledge base models a B2B enterprise software vendor (**AetherCore Systems
 
 ---
 
-## 4. API Specification
+## 4. Using the MCP Server (`mcp_server.py`)
+
+This repository includes a **Model Context Protocol (MCP)** server built with `FastMCP`, allowing AI assistants (Claude Desktop, Cursor, Windsurf, VS Code Copilot) to query the RBAC-protected Qdrant knowledge base directly as a native tool.
+
+### Exposed MCP Tool
+* **Tool Name:** `query_knowledge_base`
+* **Parameters:**
+  * `query` *(string, required)*: The natural-language search question.
+  * `role` *(string, default: `"customer"`)*: Permission level (`"customer"` or `"manager"`).
+  * `pin` *(string, default: `""`)*: Required `MANAGER_PIN` when `role="manager"`.
+
+### Connect to Claude Desktop, Cursor, or VS Code
+1. Install dependencies from `requirements.txt` (includes `mcp`):
+   ```bash
+   pip install -r requirements.txt
+   ```
+2. Add the following configuration to your MCP client settings file (e.g., `claude_desktop_config.json` or `.cursor/mcp.json`), replacing the path and keys with your own:
+   ```json
+   {
+     "mcpServers": {
+       "aethercore-rbac": {
+         "command": "python",
+         "args": ["/absolute/path/to/aethercore-rbac/mcp_server.py"],
+         "env": {
+           "GEMINI_API_KEY": "your_gemini_api_key",
+           "QDRANT_URL": "your_qdrant_cluster_url",
+           "QDRANT_API_KEY": "your_qdrant_api_key",
+           "MANAGER_PIN": "your_chosen_pin"
+         }
+       }
+     }
+   }
+   ```
+3. Restart your AI client and test with prompts such as:
+   * *"Use `query_knowledge_base` as a customer to check AetherCore's Enterprise SLA response times."*
+   * *"Use `query_knowledge_base` with role `manager` and PIN `2026` to check our Enterprise license discount floor."*
+
+---
+
+## 5. Rapid Reuse via Portable Agent Skill (`SKILL.md`)
+
+To let other developers scaffold this exact FastAPI + Qdrant + Gemini Pre-Retrieval RBAC architecture in new projects, the repository packages a portable agent instruction file at `skills/rbac-rag-stack/SKILL.md`.
+
+### Option A: Use with AI Coding Agents (Cursor, Claude Code, Gemini CLI)
+Copy `skills/rbac-rag-stack/` into your target workspace's skills/rules directory (for example, `.claude/skills/rbac-rag-stack/` or `.cursor/skills/rbac-rag-stack/`), then prompt your agent:
+> *"Use the `rbac-rag-stack` skill to scaffold a Pre-Retrieval RBAC RAG assistant for a healthcare clinic with `patient` (public) and `doctor` (restricted) access roles."*
+
+### Option B: Clone as a GitHub Template
+1. Click **Use this template** → **Create a new repository** on <a href="https://github.com/gnShawon-git/aethercore-rbac" target="_blank" rel="noopener noreferrer">github.com/gnShawon-git/aethercore-rbac</a>.
+2. Customize the domain chunks in `seed.py`.
+3. Run `python seed.py` and import the new repo into Vercel.
+
+---
+
+## 6. REST API Specification
 
 ### `POST /api/verify-pin`
 Validates Manager credentials upfront without consuming embedding or LLM tokens, enabling immediate UI session state transitions (`Locked` → `Unlocked`).
@@ -96,7 +178,7 @@ Validates Manager credentials upfront without consuming embedding or LLM tokens,
 * **Request Body:**
   ```json
   {
-    "pin": "Dishan2026"
+    "pin": "2026"
   }
   ```
 * **Success Response (`200 OK`):**
@@ -121,7 +203,7 @@ Executes PIN verification (if `role == "manager"`), generates query embeddings, 
   {
     "message": "What is our gross margin and maximum discount floor?",
     "role": "manager",
-    "pin": "Dishan2026"
+    "pin": "2026"
   }
   ```
 * **Success Response (`200 OK`):**
@@ -140,44 +222,38 @@ Executes PIN verification (if `role == "manager"`), generates query embeddings, 
 
 ---
 
-## 5. Engineering Decisions & Production Hardening
-
-* **Multi-Model Fallback & Retry Loop:** Transient `503 UNAVAILABLE` capacity spikes on individual LLM endpoints can break user demos. `generate_with_fallback()` in `api/index.py` wraps `gemini-3.5-flash-lite` with automated backoff retries and seamless fallback to `gemini-3.8-flash`.
-* **Zero-Config Serverless Split Deployment:** Structuring the repository with `api/index.py` and `public/index.html` allows Vercel to serve static assets from its edge CDN while routing `/api/*` traffic to Python serverless functions without custom build scripts.
-* **Encoding Hygiene for Cross-Platform Builds:** `requirements.txt` is maintained in clean UTF-8 without BOM so Windows-authored commits parse cleanly on Linux build containers.
-* **Strict Grounding Guardrails:** Customer system prompts explicitly prohibit numerical estimation when restricted context is absent, preventing hallucinations on blocked financial queries.
-
----
-
-## 6. Repository Structure
+## 7. Repository Structure
 
 ```text
 aethercore-rbac/
 ├── api/
-│   └── index.py          # FastAPI application, PIN verification, Qdrant RBAC filter & Gemini fallback
+│   └── index.py                  # FastAPI endpoints (/api/chat, /api/verify-pin) & Gemini fallback
 ├── public/
-│   └── index.html        # Single-page split-role UI, preset test chips & live audit badge renderer
-├── seed.py               # Qdrant collection initializer & Gemini embedding ingestion pipeline
-├── requirements.txt      # Pinned Python dependencies (UTF-8 no BOM)
-├── .gitignore            # Excludes .env, virtual environments, and local IDE artifacts
-└── README.md             # Architecture, API specification, and reproduction guide
+│   └── index.html                # Split-role chat UI, PIN lock/unlock controls & audit badges
+├── skills/
+│   └── rbac-rag-stack/
+│       └── SKILL.md              # Portable AI agent blueprint for scaffolding this stack
+├── mcp_server.py                 # FastMCP server exposing query_knowledge_base to AI clients
+├── seed.py                       # Qdrant collection initializer & Gemini embedding ingestion script
+├── requirements.txt              # Pinned Python dependencies (UTF-8 without BOM)
+├── .gitignore                    # Excludes .env, virtual environments, and local IDE artifacts
+└── README.md                     # Architecture, MCP/Skill usage guides, and deployment steps
 ```
 
 ---
 
-## 7. Step-by-Step Guide to Reproduce & Deploy
+## 8. Step-by-Step Local Setup & Vercel Deployment
 
 ### Prerequisites
 * Python 3.10+
 * A <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer">Google AI Studio</a> API key (`GEMINI_API_KEY`)
 * A free-tier <a href="https://cloud.qdrant.io/" target="_blank" rel="noopener noreferrer">Qdrant Cloud</a> cluster (`QDRANT_URL` and `QDRANT_API_KEY`)
 
-### Step 1: Clone & Create Virtual Environment
+### Step 1: Clone & Install Dependencies
 ```bash
 git clone [https://github.com/gnShawon-git/aethercore-rbac.git](https://github.com/gnShawon-git/aethercore-rbac.git)
 cd aethercore-rbac
 
-# Using Conda (or python -m venv venv)
 conda create -n aethercore python=3.11 -y
 conda activate aethercore
 pip install -r requirements.txt
@@ -192,28 +268,20 @@ QDRANT_API_KEY=your_qdrant_api_key_here
 MANAGER_PIN=2026
 ```
 
-### Step 3: Seed Qdrant Cloud Vector Store
-Run the ingestion script once to create the `aethercore_knowledge` collection, index payload metadata, and upload embeddings:
+### Step 3: Seed Qdrant Cloud & Start the Web Server
 ```bash
 python seed.py
-```
-
-### Step 4: Run & Verify Locally
-Start the FastAPI server from the project root:
-```bash
 uvicorn api.index:app --reload --port 8000
 ```
-Open `http://127.0.0.1:8000` in your browser and run the **RBAC Verification Checklist**:
-1. **Customer Mode Boundary Test:** Stay in `Customer (Public)` mode and click **Restricted: Margins & Floor**. Verify the assistant denies access and displays only green `[public]` audit tags.
-2. **Invalid PIN Rejection:** Switch to `Manager / Owner (Restricted)`, enter an incorrect PIN, and click **Unlock**. Verify the input highlights red and denies authentication.
-3. **Authorized Executive Access:** Enter your `MANAGER_PIN` and click **Unlock**. Verify the header turns green (`Manager Logged In (5/5 Categories)`), re-run **Restricted: Margins & Floor**, and confirm restricted financial data and red `[restricted]` audit tags appear.
-4. **Session Lock:** Click **Lock Session** and verify privileges immediately revert to `Public Scope (3/5 Categories)`.
+Open `http://127.0.0.1:8000` in your browser and verify:
+1. **Customer Mode Boundary:** In `Customer (Public)` mode, click **Restricted: Margins & Floor** and verify access is denied with only green `[public]` audit tags shown.
+2. **Manager Unlock & Lock:** Switch to `Manager / Owner (Restricted)`, enter `MANAGER_PIN`, click **Unlock** (`Manager Logged In (5/5 Categories)`), re-run the restricted prompt, and click **Lock Session** to revert privileges.
 
-### Step 5: Deploy to Vercel
+### Step 4: Deploy to Vercel
 1. Push your repository to GitHub.
 2. Import the repository at <a href="https://vercel.com/new" target="_blank" rel="noopener noreferrer">vercel.com/new</a>.
-3. Add the four `.env` variables (`GEMINI_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`, `MANAGER_PIN`) in Vercel's **Environment Variables** settings.
-4. Click **Deploy**. Vercel automatically builds `api/index.py` as a serverless API and serves `public/index.html` at your root URL.
+3. Add `GEMINI_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY`, and `MANAGER_PIN` under **Environment Variables**.
+4. Click **Deploy**.
 
 ---
 
