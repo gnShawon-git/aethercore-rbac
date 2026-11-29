@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AetherCore Systems — RBAC Enterprise Assistant</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #334155;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --manager: #f59e0b;
+      --public-badge: #10b981;
+      --restricted-badge: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .scope-pill {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--public-badge);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .scope-pill.manager {
+      background: rgba(245, 158, 11, 0.15);
+      color: var(--manager);
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+
+    .rbac-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    select, input[type="password"], input[type="text"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    select:focus, input:focus {
+      border-color: var(--primary);
+    }
+
+    #pin-input {
+      width: 140px;
+      display: none;
+    }
+
+    .quick-prompts {
+      background: rgba(30, 41, 59, 0.6);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .quick-prompts span {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .chip {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .chip:hover {
+      background: var(--surface-alt);
+    }
+
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .msg {
+      max-width: 82%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      line-height: 1.55;
+      font-size: 0.95rem;
+      white-space: pre-wrap;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: var(--primary);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg.error {
+      align-self: flex-start;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    .audit-bar {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .cat-tag {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 500;
+    }
+
+    .cat-tag.public {
+      background: rgba(16, 185, 129, 0.15);
+      color: #6ee7b7;
+    }
+
+    .cat-tag.restricted {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+    }
+
+    footer {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 14px 24px;
+    }
+
+    form {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+    }
+
+    #chat-input {
+      flex: 1;
+      padding: 12px 14px;
+      font-size: 0.95rem;
+    }
+
+    button[type="submit"] {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 0 20px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    button[type="submit"]:hover {
+      background: var(--primary-hover);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>AetherCore Systems AI</h1>
+      <span id="scope-pill" class="scope-pill">Public Scope (3/5 Categories)</span>
+    </div>
+    <div class="rbac-controls">
+      <label for="role-select" style="font-size: 0.85rem; color: var(--muted);">Access Role:</label>
+      <select id="role-select">
+        <option value="customer">Customer (Public)</option>
+        <option value="manager">Manager / Owner (Restricted)</option>
+      </select>
+      <input type="password" id="pin-input" placeholder="Enter Manager PIN" />
+    </div>
+  </header>
+
+  <div class="quick-prompts">
+    <span>Try asking:</span>
+    <button class="chip" onclick="sendPreset('What are our Enterprise SLA response times?')">Public: SLA Times</button>
+    <button class="chip" onclick="sendPreset('What products and deployment options does AetherCore offer?')">Public: Products</button>
+    <button class="chip" onclick="sendPreset('What is our gross margin and maximum discount floor for Enterprise licenses?')">Restricted: Margins & Floor</button>
+    <button class="chip" onclick="sendPreset('Summarize our active enterprise client contracts and renewal dates.')">Restricted: Client Contracts</button>
+  </div>
+
+  <main id="chat-box">
+    <div class="msg bot">Welcome to AetherCore Systems. You are currently in <strong>Customer (Public)</strong> mode. Switch to <strong>Manager / Owner</strong> mode with your authorized PIN to query internal financials and client contracts.</div>
+  </main>
+
+  <footer>
+    <form id="chat-form">
+      <input type="text" id="chat-input" placeholder="Ask about AetherCore products, SLAs, contracts, or financials..." required />
+      <button type="submit" id="send-btn">Send</button>
+    </form>
+  </footer>
+
+  <script>
+    const roleSelect = document.getElementById("role-select");
+    const pinInput = document.getElementById("pin-input");
+    const scopePill = document.getElementById("scope-pill");
+    const chatBox = document.getElementById("chat-box");
+    const chatForm = document.getElementById("chat-form");
+    const chatInput = document.getElementById("chat-input");
+    const sendBtn = document.getElementById("send-btn");
+
+    roleSelect.addEventListener("change", () => {
+      if (roleSelect.value === "manager") {
+        pinInput.style.display = "inline-block";
+        scopePill.textContent = "Manager Mode (PIN Required)";
+        scopePill.classList.add("manager");
+        pinInput.focus();
+      } else {
+        pinInput.style.display = "none";
+        pinInput.value = "";
+        scopePill.textContent = "Public Scope (3/5 Categories)";
+        scopePill.classList.remove("manager");
+      }
+    });
+
+    function appendMessage(text, type, meta = null) {
+      const div = document.createElement("div");
+      div.className = `msg ${type}`;
+      div.textContent = text;
+
+      if (meta && meta.searched_categories) {
+        const audit = document.createElement("div");
+        audit.className = "audit-bar";
+        audit.innerHTML = `<span>Searched (${meta.scope}):</span>`;
+        meta.searched_categories.forEach(cat => {
+          const isRestricted = cat.includes("[restricted]");
+          const tag = document.createElement("span");
+          tag.className = `cat-tag ${isRestricted ? "restricted" : "public"}`;
+          tag.textContent = cat;
+          audit.appendChild(tag);
+        });
+        div.appendChild(audit);
+      }
+
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+      return div;
+    }
+
+    function sendPreset(question) {
+      chatInput.value = question;
+      chatForm.dispatchEvent(new Event("submit"));
+    }
+
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const message = chatInput.value.trim();
+      if (!message) return;
+
+      const role = roleSelect.value;
+      const pin = pinInput.value.trim();
+
+      appendMessage(message, "user");
+      chatInput.value = "";
+      sendBtn.disabled = true;
+
+      const loadingDiv = appendMessage("Searching authorized Qdrant vectors...", "bot");
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, role, pin })
+        });
+
+        const data = await res.json();
+        loadingDiv.remove();
+
+        if (!res.ok) {
+          appendMessage(`Access Denied (${res.status}): ${data.detail || "Request failed"}`, "error");
+        } else {
+          scopePill.textContent = data.scope;
+          appendMessage(data.reply, "bot", data);
+        }
+      } catch (err) {
+        loadingDiv.remove();
+        appendMessage("Network error: Could not reach FastAPI server.", "error");
+      } finally {
+        sendBtn.disabled = false;
+        chatInput.focus();
+      }
+    });
+  </script>
+</body>
+</html>
