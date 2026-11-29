@@ -18,6 +18,10 @@ EMBED_MODEL = "gemini-embedding-001"
 CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"]
 
 
+class PinRequest(BaseModel):
+    pin: str
+
+
 class ChatRequest(BaseModel):
     message: str
     role: str = "customer"   # "customer" or "manager"
@@ -54,6 +58,14 @@ def generate_with_fallback(ai_client, prompt: str, system_instruction: str) -> s
         status_code=503,
         detail=f"Gemini models temporarily busy. Please retry in a moment. ({last_error})",
     )
+
+
+@app.post("/api/verify-pin")
+def verify_pin(req: PinRequest):
+    expected_pin = os.getenv("MANAGER_PIN", "2026")
+    if req.pin.strip() != expected_pin:
+        raise HTTPException(status_code=401, detail="Invalid Manager PIN.")
+    return {"authenticated": True, "scope": "Full Executive Scope (5/5 Categories)"}
 
 
 @app.post("/api/chat")
@@ -150,4 +162,4 @@ def serve_home():
     if os.path.exists(html_path):
         with open(html_path, "r", encoding="utf-8") as f:
             return f.read()
-    return "<h3>AetherCore RBAC Backend is live!</h3><p>Test the API at <a href='/docs'>/docs</a> (UI coming in Step 4).</p>"
+    return "<h3>AetherCore RBAC Backend is live!</h3><p>Test the API at <a href='/docs'>/docs</a>.</p>"

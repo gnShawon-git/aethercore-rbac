@@ -15,7 +15,8 @@
       --primary: #3b82f6;
       --primary-hover: #2563eb;
       --manager: #f59e0b;
-      --public-badge: #10b981;
+      --unlocked: #10b981;
+      --public-badge: #38bdf8;
       --restricted-badge: #ef4444;
     }
 
@@ -58,21 +59,28 @@
       padding: 4px 10px;
       border-radius: 999px;
       font-weight: 600;
-      background: rgba(16, 185, 129, 0.15);
+      background: rgba(56, 189, 248, 0.15);
       color: var(--public-badge);
-      border: 1px solid rgba(16, 185, 129, 0.35);
+      border: 1px solid rgba(56, 189, 248, 0.35);
     }
 
-    .scope-pill.manager {
+    .scope-pill.locked {
       background: rgba(245, 158, 11, 0.15);
       color: var(--manager);
       border-color: rgba(245, 158, 11, 0.4);
     }
 
+    .scope-pill.unlocked {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border-color: rgba(16, 185, 129, 0.5);
+    }
+
     .rbac-controls {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     select, input[type="password"], input[type="text"] {
@@ -90,8 +98,41 @@
     }
 
     #pin-input {
-      width: 140px;
+      width: 150px;
       display: none;
+    }
+
+    #pin-input.invalid {
+      border-color: var(--restricted-badge);
+    }
+
+    .btn-sm {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: none;
+    }
+
+    #unlock-btn {
+      background: var(--manager);
+      color: #0f172a;
+    }
+
+    #unlock-btn:hover {
+      background: #d97706;
+    }
+
+    #lock-btn {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    #lock-btn:hover {
+      background: rgba(239, 68, 68, 0.3);
     }
 
     .quick-prompts {
@@ -158,6 +199,15 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-bottom-left-radius: 4px;
+    }
+
+    .msg.system-ok {
+      align-self: center;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+      font-size: 0.85rem;
+      padding: 8px 14px;
     }
 
     .msg.error {
@@ -248,6 +298,8 @@
         <option value="manager">Manager / Owner (Restricted)</option>
       </select>
       <input type="password" id="pin-input" placeholder="Enter Manager PIN" />
+      <button type="button" id="unlock-btn" class="btn-sm">Unlock</button>
+      <button type="button" id="lock-btn" class="btn-sm">Lock Session</button>
     </div>
   </header>
 
@@ -260,7 +312,7 @@
   </div>
 
   <main id="chat-box">
-    <div class="msg bot">Welcome to AetherCore Systems. You are currently in <strong>Customer (Public)</strong> mode. Switch to <strong>Manager / Owner</strong> mode with your authorized PIN to query internal financials and client contracts.</div>
+    <div class="msg bot">Welcome to AetherCore Systems. You are currently in <strong>Customer (Public)</strong> mode. Switch to <strong>Manager / Owner</strong> mode and click <strong>Unlock</strong> with your PIN to query internal financials and client contracts.</div>
   </main>
 
   <footer>
@@ -273,24 +325,108 @@
   <script>
     const roleSelect = document.getElementById("role-select");
     const pinInput = document.getElementById("pin-input");
+    const unlockBtn = document.getElementById("unlock-btn");
+    const lockBtn = document.getElementById("lock-btn");
     const scopePill = document.getElementById("scope-pill");
     const chatBox = document.getElementById("chat-box");
     const chatForm = document.getElementById("chat-form");
     const chatInput = document.getElementById("chat-input");
     const sendBtn = document.getElementById("send-btn");
 
+    let isManagerAuthenticated = false;
+    let verifiedPin = "";
+
+    function setCustomerUI() {
+      isManagerAuthenticated = false;
+      verifiedPin = "";
+      roleSelect.value = "customer";
+      pinInput.style.display = "none";
+      pinInput.value = "";
+      pinInput.classList.remove("invalid");
+      unlockBtn.style.display = "none";
+      lockBtn.style.display = "none";
+      scopePill.textContent = "Public Scope (3/5 Categories)";
+      scopePill.className = "scope-pill";
+    }
+
+    function setManagerLockedUI() {
+      isManagerAuthenticated = false;
+      verifiedPin = "";
+      pinInput.style.display = "inline-block";
+      unlockBtn.style.display = "inline-block";
+      lockBtn.style.display = "none";
+      scopePill.textContent = "🔒 Manager Locked (Enter PIN)";
+      scopePill.className = "scope-pill locked";
+      pinInput.focus();
+    }
+
+    function setManagerUnlockedUI() {
+      isManagerAuthenticated = true;
+      pinInput.style.display = "none";
+      pinInput.classList.remove("invalid");
+      unlockBtn.style.display = "none";
+      lockBtn.style.display = "inline-block";
+      scopePill.textContent = "🔓 Manager Logged In (5/5 Categories)";
+      scopePill.className = "scope-pill unlocked";
+    }
+
     roleSelect.addEventListener("change", () => {
       if (roleSelect.value === "manager") {
-        pinInput.style.display = "inline-block";
-        scopePill.textContent = "Manager Mode (PIN Required)";
-        scopePill.classList.add("manager");
-        pinInput.focus();
+        setManagerLockedUI();
       } else {
-        pinInput.style.display = "none";
-        pinInput.value = "";
-        scopePill.textContent = "Public Scope (3/5 Categories)";
-        scopePill.classList.remove("manager");
+        setCustomerUI();
+        appendMessage("Switched to Customer (Public) mode.", "system-ok");
       }
+    });
+
+    async function verifyManagerPin() {
+      const candidatePin = pinInput.value.trim();
+      if (!candidatePin) {
+        pinInput.classList.add("invalid");
+        pinInput.focus();
+        return;
+      }
+
+      unlockBtn.disabled = true;
+      unlockBtn.textContent = "Verifying...";
+
+      try {
+        const res = await fetch("/api/verify-pin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin: candidatePin })
+        });
+
+        if (res.ok) {
+          verifiedPin = candidatePin;
+          setManagerUnlockedUI();
+          appendMessage("🔓 Manager authenticated — Full Executive Scope (5/5 Categories) unlocked.", "system-ok");
+        } else {
+          pinInput.classList.add("invalid");
+          pinInput.value = "";
+          pinInput.placeholder = "Wrong PIN — Try Again";
+          pinInput.focus();
+        }
+      } catch (err) {
+        appendMessage("Network error while verifying PIN.", "error");
+      } finally {
+        unlockBtn.disabled = false;
+        unlockBtn.textContent = "Unlock";
+      }
+    }
+
+    unlockBtn.addEventListener("click", verifyManagerPin);
+
+    pinInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        verifyManagerPin();
+      }
+    });
+
+    lockBtn.addEventListener("click", () => {
+      setCustomerUI();
+      appendMessage("🔒 Manager session locked. Returned to Customer (Public) mode.", "system-ok");
     });
 
     function appendMessage(text, type, meta = null) {
@@ -328,7 +464,14 @@
       if (!message) return;
 
       const role = roleSelect.value;
-      const pin = pinInput.value.trim();
+      const pinToSend = role === "manager" ? (verifiedPin || pinInput.value.trim()) : "";
+
+      if (role === "manager" && !pinToSend) {
+        pinInput.classList.add("invalid");
+        pinInput.focus();
+        appendMessage("Please enter your Manager PIN and click Unlock first.", "error");
+        return;
+      }
 
       appendMessage(message, "user");
       chatInput.value = "";
@@ -340,7 +483,7 @@
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, role, pin })
+          body: JSON.stringify({ message, role, pin: pinToSend })
         });
 
         const data = await res.json();
@@ -349,7 +492,10 @@
         if (!res.ok) {
           appendMessage(`Access Denied (${res.status}): ${data.detail || "Request failed"}`, "error");
         } else {
-          scopePill.textContent = data.scope;
+          if (role === "manager" && !isManagerAuthenticated) {
+            verifiedPin = pinToSend;
+            setManagerUnlockedUI();
+          }
           appendMessage(data.reply, "bot", data);
         }
       } catch (err) {
