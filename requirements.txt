@@ -1,4 +1,4 @@
-﻿fastapi
+fastapi
 uvicorn
 qdrant-client
 google-genai
