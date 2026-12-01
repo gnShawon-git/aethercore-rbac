@@ -3,418 +3,1061 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AetherCore Systems — RBAC Enterprise Assistant</title>
+  <base target="_blank" rel="noopener noreferrer" />
+  <title>AetherCore Systems — RBAC Enterprise Intelligence</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans, Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS v4 Play CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <!-- Lucide Icons & Marked.js -->
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+      --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+  </style>
+
   <style>
     :root {
-      --bg: #0f172a;
-      --surface: rgba(30, 41, 59, 0.78);
-      --surface-alt: rgba(51, 65, 85, 0.88);
-      --border: rgba(148, 163, 184, 0.16);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
-      --manager: #f59e0b;
-      --unlocked: #10b981;
-      --public-badge: #38bdf8;
-      --restricted-badge: #ef4444;
+      --canvas-bg: #f8fafc;
+      --dot-color: rgba(15, 23, 42, 0.08);
+      --aura-primary: rgba(16, 185, 129, 0.075);
+      --aura-secondary: rgba(14, 165, 233, 0.045);
+      --accent-ring: rgba(16, 185, 129, 0.16);
+      --accent-border: rgba(16, 185, 129, 0.65);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background:
-        radial-gradient(circle at 12% 0%, rgba(59, 130, 246, 0.14), transparent 30%),
-        radial-gradient(circle at 88% 100%, rgba(16, 185, 129, 0.08), transparent 28%),
-        var(--bg);
-      color: var(--text);
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
+    body[data-rbac-state="manager-locked"] {
+      --aura-primary: rgba(245, 158, 11, 0.08);
+      --aura-secondary: rgba(244, 63, 94, 0.04);
+      --accent-ring: rgba(245, 158, 11, 0.16);
+      --accent-border: rgba(245, 158, 11, 0.7);
     }
 
-    header {
-      background: rgba(15, 23, 42, 0.72);
-      -webkit-backdrop-filter: blur(18px);
-      backdrop-filter: blur(18px);
-      border-bottom: 1px solid var(--border);
-      box-shadow: 0 8px 30px rgba(2, 6, 23, 0.18);
-      padding: 10px 24px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      position: relative;
-      z-index: 10;
+    body[data-rbac-state="manager-unlocked"] {
+      --aura-primary: rgba(79, 70, 229, 0.09);
+      --aura-secondary: rgba(245, 158, 11, 0.065);
+      --accent-ring: rgba(79, 70, 229, 0.18);
+      --accent-border: rgba(79, 70, 229, 0.75);
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
+    * {
+      box-sizing: border-box;
     }
 
-    .brand h1 {
-      font-size: 1.1rem;
-      font-weight: 600;
-      letter-spacing: 0.3px;
-    }
-
-    .scope-pill {
-      font-size: 0.75rem;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-weight: 600;
-      background: rgba(56, 189, 248, 0.15);
-      color: var(--public-badge);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-    }
-
-    .scope-pill.locked {
-      background: rgba(245, 158, 11, 0.15);
-      color: var(--manager);
-      border-color: rgba(245, 158, 11, 0.4);
-    }
-
-    .scope-pill.unlocked {
-      background: rgba(16, 185, 129, 0.18);
-      color: #34d399;
-      border-color: rgba(16, 185, 129, 0.5);
-    }
-
-    .rbac-controls {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    select, input[type="password"], input[type="text"] {
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 12px;
-      font-size: 0.9rem;
-      outline: none;
-    }
-
-    select:focus, input:focus {
-      border-color: var(--primary);
-    }
-
-    #pin-input {
-      width: 150px;
-      display: none;
-    }
-
-    #pin-input.invalid {
-      border-color: var(--restricted-badge);
-    }
-
-    .btn-sm {
-      border: none;
-      border-radius: 8px;
-      padding: 8px 14px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: none;
-    }
-
-    #unlock-btn {
-      background: var(--manager);
+    html, body {
+      height: 100%;
+      font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      background-color: var(--canvas-bg);
       color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
 
-    #unlock-btn:hover {
-      background: #d97706;
+    h1, h2, h3, .font-display {
+      font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
     }
 
-    #lock-btn {
-      background: rgba(239, 68, 68, 0.18);
-      color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.4);
+    .font-mono-code {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
     }
 
-    #lock-btn:hover {
-      background: rgba(239, 68, 68, 0.3);
+    /* Subtle architectural dot-grid + atmospheric gradient wash */
+    .canvas-surface {
+      background-color: #f8fafc;
+      background-image:
+        radial-gradient(ellipse 70% 45% at 50% -10%, var(--aura-primary), transparent 70%),
+        radial-gradient(ellipse 50% 40% at 85% 15%, var(--aura-secondary), transparent 70%),
+        radial-gradient(var(--dot-color) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 20px 20px;
+      background-position: 0 0, 0 0, 0 0;
+      transition: background 0.45s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    .quick-prompts {
-      background: rgba(30, 41, 59, 0.48);
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 24px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
+    /* Composer focus ring glow */
+    .composer-shell {
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+    }
+    .composer-shell:focus-within {
+      border-color: var(--accent-border);
+      box-shadow:
+        0 12px 36px -8px rgba(15, 23, 42, 0.12),
+        0 0 0 4px var(--accent-ring);
     }
 
-    .quick-prompts span {
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin-right: 4px;
+    /* Role-Adaptive Security Card */
+    .security-card {
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    .chip {
-      background: var(--surface);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 5px 10px;
-      font-size: 0.8rem;
-      cursor: pointer;
-      transition: background 0.15s;
+    body[data-rbac-state="customer"] .security-card {
+      background: linear-gradient(145deg, rgba(236, 253, 245, 0.92), rgba(248, 250, 252, 0.96));
+      border-color: rgba(16, 185, 129, 0.32);
+      color: #064e3b;
+      box-shadow: 0 4px 18px -6px rgba(16, 185, 129, 0.18);
     }
 
-    .chip:hover {
-      background: var(--surface-alt);
+    body[data-rbac-state="manager-locked"] .security-card {
+      background: linear-gradient(145deg, rgba(255, 251, 235, 0.95), rgba(248, 250, 252, 0.98));
+      border-color: rgba(245, 158, 11, 0.42);
+      color: #78350f;
+      box-shadow: 0 4px 18px -6px rgba(245, 158, 11, 0.18);
     }
 
-    main {
-      flex: 1;
-      overflow-y: auto;
-      padding: 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      max-width: 900px;
-      width: 100%;
-      margin: 0 auto;
+    body[data-rbac-state="manager-unlocked"] .security-card {
+      background: linear-gradient(145deg, #1e1b4b 0%, #312e81 55%, #0f172a 100%);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #f8fafc;
+      box-shadow:
+        0 12px 28px -8px rgba(49, 46, 129, 0.45),
+        0 0 0 1px rgba(129, 140, 248, 0.25) inset;
     }
 
-    .msg {
-      max-width: 82%;
-      padding: 14px 16px;
-      border-radius: 12px;
-      line-height: 1.55;
-      font-size: 0.95rem;
-      white-space: pre-wrap;
-      box-shadow: 0 10px 24px rgba(2, 6, 23, 0.14);
-      animation: message-in 240ms ease-out both;
+    /* Role-adaptive Send Button */
+    .send-btn-adaptive {
+      transition: background-color 0.3s ease, box-shadow 0.3s ease, transform 0.15s ease, opacity 0.2s ease;
+    }
+    body[data-rbac-state="customer"] .send-btn-adaptive {
+      background-color: #059669;
+      box-shadow: 0 2px 10px rgba(5, 150, 105, 0.28);
+    }
+    body[data-rbac-state="customer"] .send-btn-adaptive:hover:not(:disabled) {
+      background-color: #047857;
+    }
+    body[data-rbac-state="manager-locked"] .send-btn-adaptive {
+      background-color: #d97706;
+      box-shadow: 0 2px 10px rgba(217, 119, 6, 0.25);
+    }
+    body[data-rbac-state="manager-locked"] .send-btn-adaptive:hover:not(:disabled) {
+      background-color: #b45309;
+    }
+    body[data-rbac-state="manager-unlocked"] .send-btn-adaptive {
+      background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.38), 0 0 0 1px rgba(251, 191, 36, 0.35);
+    }
+    body[data-rbac-state="manager-unlocked"] .send-btn-adaptive:hover:not(:disabled) {
+      background: linear-gradient(135deg, #4338ca 0%, #3730a3 100%);
     }
 
-    @keyframes message-in {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
+    /* Role-adaptive Header Scope Pill */
+    .header-scope-pill {
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    body[data-rbac-state="customer"] .header-scope-pill {
+      background-color: rgba(236, 253, 245, 0.9);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #047857;
+    }
+    body[data-rbac-state="manager-locked"] .header-scope-pill {
+      background-color: rgba(255, 251, 235, 0.95);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #b45309;
+    }
+    body[data-rbac-state="manager-unlocked"] .header-scope-pill {
+      background: linear-gradient(135deg, #1e1b4b, #312e81);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fcd34d;
+      box-shadow: 0 2px 12px rgba(49, 46, 129, 0.25);
+    }
+
+    /* User message bubble adaptive */
+    .user-bubble {
+      transition: background 0.3s ease, border-color 0.3s ease;
+    }
+    body[data-rbac-state="manager-unlocked"] .user-bubble {
+      background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+    }
+
+    /* Smooth message & icon animations */
+    @keyframes message-enter {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.992);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .animate-message-in {
+      animation: message-enter 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes matrix-flip {
+      0% { transform: scale(0.85) rotate(-8deg); opacity: 0.5; }
+      60% { transform: scale(1.12) rotate(3deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    .icon-flip {
+      animation: matrix-flip 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes shimmer-slide {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+
+    .shimmer-bar {
+      background: linear-gradient(90deg, rgba(226, 232, 240, 0.45) 25%, rgba(226, 232, 240, 0.9) 50%, rgba(226, 232, 240, 0.45) 75%);
+      background-size: 200% 100%;
+      animation: shimmer-slide 1.5s infinite linear;
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .msg { animation: none; }
+      .animate-message-in, .icon-flip, .shimmer-bar {
+        animation: none !important;
+      }
     }
 
-    .msg.user {
-      align-self: flex-end;
-      background: var(--primary);
-      color: #fff;
-      border-bottom-right-radius: 4px;
+    /* PIN invalid shake */
+    @keyframes pin-shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-4px); }
+      40%, 80% { transform: translateX(4px); }
+    }
+    .pin-shake {
+      animation: pin-shake 0.32s ease;
     }
 
-    .msg.bot {
-      align-self: flex-start;
-      background: rgba(30, 41, 59, 0.82);
-      -webkit-backdrop-filter: blur(14px);
-      backdrop-filter: blur(14px);
-      border: 1px solid rgba(148, 163, 184, 0.18);
-      border-bottom-left-radius: 4px;
+    /* Markdown Typography inside Assistant Cards */
+    .markdown-body {
+      color: #1e293b;
+      font-size: 0.9375rem;
+      line-height: 1.68;
+      word-wrap: break-word;
     }
 
-    .msg.system-ok {
-      align-self: center;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      color: #6ee7b7;
-      font-size: 0.85rem;
-      padding: 8px 14px;
+    .markdown-body > *:first-child {
+      margin-top: 0;
+    }
+    .markdown-body > *:last-child {
+      margin-bottom: 0;
     }
 
-    .msg.error {
-      align-self: flex-start;
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid rgba(239, 68, 68, 0.4);
-      color: #fca5a5;
+    .markdown-body p {
+      margin: 0.65rem 0;
     }
 
-    .audit-bar {
-      margin-top: 10px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-      font-size: 0.75rem;
-      color: var(--muted);
+    .markdown-body h1,
+    .markdown-body h2,
+    .markdown-body h3,
+    .markdown-body h4 {
+      font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+      color: #0f172a;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      margin-top: 1.15rem;
+      margin-bottom: 0.45rem;
     }
+    .markdown-body h1 { font-size: 1.2rem; }
+    .markdown-body h2 { font-size: 1.08rem; }
+    .markdown-body h3 { font-size: 0.98rem; }
 
-    .cat-tag {
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-weight: 500;
-    }
-
-    .cat-tag.public {
-      background: rgba(16, 185, 129, 0.15);
-      color: #6ee7b7;
-    }
-
-    .cat-tag.restricted {
-      background: rgba(239, 68, 68, 0.18);
-      color: #fca5a5;
-    }
-
-    footer {
-      background: rgba(15, 23, 42, 0.76);
-      -webkit-backdrop-filter: blur(18px);
-      backdrop-filter: blur(18px);
-      border-top: 1px solid var(--border);
-      box-shadow: 0 -8px 30px rgba(2, 6, 23, 0.12);
-      padding: 12px 24px;
-    }
-
-    form {
-      max-width: 900px;
-      margin: 0 auto;
-      display: flex;
-      gap: 10px;
-    }
-
-    #chat-input {
-      flex: 1;
-      padding: 12px 14px;
-      font-size: 0.95rem;
-    }
-
-    button[type="submit"] {
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 0 20px;
+    .markdown-body strong {
+      color: #0f172a;
       font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s;
     }
 
-    button[type="submit"]:hover {
-      background: var(--primary-hover);
+    .markdown-body ul,
+    .markdown-body ol {
+      margin: 0.65rem 0;
+      padding-left: 1.35rem;
     }
 
-    button:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
+    .markdown-body ul {
+      list-style-type: disc;
+    }
+    .markdown-body ol {
+      list-style-type: decimal;
+    }
+
+    .markdown-body li {
+      margin: 0.35rem 0;
+      padding-left: 0.2rem;
+    }
+    .markdown-body li::marker {
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .markdown-body code {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.82em;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 0.15rem 0.38rem;
+      border-radius: 5px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .markdown-body pre {
+      margin: 0.85rem 0;
+      padding: 0.9rem 1rem;
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      line-height: 1.55;
+    }
+    .markdown-body pre code {
+      background: transparent;
+      border: none;
+      color: inherit;
+      padding: 0;
+    }
+
+    .markdown-body blockquote {
+      margin: 0.8rem 0;
+      padding: 0.5rem 0.95rem;
+      border-left: 3px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      border-radius: 0 8px 8px 0;
+    }
+
+    .markdown-body a {
+      color: #4f46e5;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .markdown-body .table-wrap {
+      margin: 0.9rem 0;
+      overflow-x: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background: #ffffff;
+    }
+
+    .markdown-body table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      text-align: left;
+    }
+
+    .markdown-body thead th {
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      padding: 0.65rem 0.85rem;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .markdown-body tbody td {
+      padding: 0.6rem 0.85rem;
+      border-bottom: 1px solid #f1f5f9;
+      color: #1e293b;
+      vertical-align: top;
+    }
+
+    .markdown-body tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .markdown-body tbody tr:hover {
+      background: #f8fafc;
+    }
+
+    /* Custom thin scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.55);
     }
   </style>
 </head>
-<body>
-  <header>
-    <div class="brand">
-      <h1>AetherCore Systems AI</h1>
-      <span id="scope-pill" class="scope-pill">Public Scope (3/5 Categories)</span>
-    </div>
-    <div class="rbac-controls">
-      <label for="role-select" style="font-size: 0.85rem; color: var(--muted);">Access Role:</label>
-      <select id="role-select">
-        <option value="customer">Customer (Public)</option>
-        <option value="manager">Manager / Owner (Restricted)</option>
-      </select>
-      <input type="password" id="pin-input" placeholder="Enter Manager PIN" />
-      <button type="button" id="unlock-btn" class="btn-sm">Unlock</button>
-      <button type="button" id="lock-btn" class="btn-sm">Lock Session</button>
-    </div>
-  </header>
+<body data-rbac-state="customer" class="h-dvh flex overflow-hidden selection:bg-indigo-100 selection:text-indigo-900">
 
-  <div class="quick-prompts">
-    <span>Try asking:</span>
-    <button class="chip" onclick="sendPreset('What are our Enterprise SLA response times?')">Public: SLA Times</button>
-    <button class="chip" onclick="sendPreset('What products and deployment options does AetherCore offer?')">Public: Products</button>
-    <button class="chip" onclick="sendPreset('What is our gross margin and maximum discount floor for Enterprise licenses?')">Restricted: Margins & Floor</button>
-    <button class="chip" onclick="sendPreset('Summarize our active enterprise client contracts and renewal dates.')">Restricted: Client Contracts</button>
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-slate-950/35 backdrop-blur-xs opacity-0 pointer-events-none transition-opacity duration-300 lg:hidden" aria-hidden="true"></div>
+
+  <!-- Left Sidebar: 290px Desktop, Slide-Over Drawer Mobile -->
+  <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-[290px] shrink-0 bg-white/95 backdrop-blur-xl border-r border-slate-200/85 flex flex-col transform -translate-x-full transition-transform duration-300 ease-out lg:static lg:translate-x-0 shadow-2xl lg:shadow-none">
+
+    <!-- Sidebar Brand Header -->
+    <div class="h-14 px-4 border-b border-slate-200/75 flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center shadow-xs ring-1 ring-slate-900/10">
+          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" />
+            <path d="M12 22V12" />
+            <path d="M21 7l-9 5-9-5" />
+            <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <div>
+          <div class="font-display font-bold text-[14px] leading-tight text-slate-900 tracking-tight">AetherCore</div>
+          <div class="font-mono-code text-[10px] text-slate-400 tracking-wide">RBAC CONTROL PLANE</div>
+        </div>
+      </div>
+      <button type="button" id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors" aria-label="Close sidebar">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Sidebar Scrollable Body -->
+    <div class="flex-1 overflow-y-auto p-4 space-y-5">
+
+      <!-- Role Selector -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <label for="role-select" class="font-mono-code text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">Access Role</label>
+          <span class="font-mono-code text-[10px] text-slate-400">Qdrant Filter</span>
+        </div>
+
+        <!-- Hidden native select preserved for compatibility & state sync -->
+        <select id="role-select" class="sr-only" aria-label="Access Role">
+          <option value="customer">Customer (Public)</option>
+          <option value="manager">Manager / Owner (Restricted)</option>
+        </select>
+
+        <!-- Segmented Control -->
+        <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-100/90 border border-slate-200/80 gap-1" role="tablist" aria-label="Role switcher">
+          <button type="button" id="role-tab-customer" data-role-tab="customer" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition-all duration-200 bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/70">
+            <i data-lucide="user" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span>Customer</span>
+          </button>
+          <button type="button" id="role-tab-manager" data-role-tab="manager" class="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition-all duration-200 text-slate-500 hover:text-slate-800">
+            <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+            <span>Manager</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Role-Adaptive Security Card -->
+      <div id="security-card" class="security-card rounded-xl border p-3.5 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <!-- Live Status Dot -->
+            <span id="security-pulse-wrap" class="relative flex h-2.5 w-2.5 shrink-0">
+              <span id="security-pulse-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span id="security-pulse-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+            </span>
+            <span id="security-scope-code" class="font-mono-code text-[10.5px] font-semibold tracking-tight leading-snug">
+              PUBLIC SCOPE • 3/5 CATEGORIES
+            </span>
+          </div>
+        </div>
+
+        <p id="security-desc" class="text-[12px] leading-relaxed opacity-85">
+          Database-level filter active. Only public product, support, and delivery records can be retrieved.
+        </p>
+
+        <!-- Manager PIN Unlock Controls -->
+        <div id="pin-controls" class="hidden space-y-2 pt-0.5">
+          <div class="relative">
+            <input
+              type="password"
+              id="pin-input"
+              placeholder="Enter Manager PIN"
+              autocomplete="off"
+              class="font-mono-code w-full bg-white text-slate-900 placeholder:text-slate-400 text-xs px-3 py-2 pr-9 rounded-lg border border-amber-300 focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition-all"
+            />
+            <button type="button" id="toggle-pin-visibility" class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 transition-colors" aria-label="Show or hide PIN">
+              <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <p id="pin-error-msg" class="hidden font-mono-code text-[11px] text-rose-600 font-medium"></p>
+          <button type="button" id="unlock-btn" class="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-xs transition-all cursor-pointer disabled:opacity-60">
+            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+            <span id="unlock-btn-label">Unlock Executive Scope</span>
+          </button>
+        </div>
+
+        <!-- Manager Lock Session Control -->
+        <div id="lock-controls" class="hidden pt-1">
+          <button type="button" id="lock-btn" class="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-amber-200 border border-amber-400/35 transition-all cursor-pointer">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+            <span>Lock Session</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Live 5-Category Access Matrix -->
+      <div>
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="font-mono-code text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">Knowledge Domains</span>
+          <span id="matrix-counter" class="font-mono-code text-[10.5px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70">3/5 OPEN</span>
+        </div>
+
+        <ul id="access-matrix" class="space-y-1.5">
+          <!-- Rendered dynamically by JS -->
+        </ul>
+      </div>
+    </div>
+
+    <!-- Sidebar Footer -->
+    <div class="p-3.5 border-t border-slate-200/75 bg-slate-50/70 shrink-0 space-y-2">
+      <button type="button" id="clear-chat-btn" class="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200/80 shadow-2xs transition-colors cursor-pointer">
+        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+        <span>New Conversation</span>
+      </button>
+      <div class="flex items-center justify-between px-1 text-[10.5px] font-mono-code text-slate-400">
+        <span>QDRANT CLOUD RBAC</span>
+        <span class="flex items-center gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          ENFORCED
+        </span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Workspace Column -->
+  <div class="flex-1 flex flex-col min-w-0 relative canvas-surface">
+
+    <!-- Frosted-Glass Sticky Top Header -->
+    <header class="sticky top-0 z-20 h-14 px-4 sm:px-6 bg-white/75 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <button type="button" id="open-sidebar-btn" class="lg:hidden p-2 -ml-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer" aria-label="Open security sidebar">
+          <i data-lucide="panel-left" class="w-4.5 h-4.5"></i>
+        </button>
+
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="lg:hidden w-6 h-6 rounded-md bg-slate-900 flex items-center justify-center shrink-0">
+            <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" />
+              <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
+          <h1 class="font-display font-semibold text-sm sm:text-[15px] text-slate-900 truncate tracking-tight">
+            AetherCore Systems AI
+          </h1>
+          <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-mono-code font-medium bg-slate-100 text-slate-500 border border-slate-200/70">
+            Pre-Retrieval RBAC
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="scope-pill" class="header-scope-pill inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] font-mono-code font-semibold cursor-pointer" title="View or change access scope">
+          <span id="header-pill-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="header-pill-text">PUBLIC SCOPE • 3/5</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable Chat Canvas -->
+    <main id="chat-container" class="flex-1 overflow-y-auto scroll-smooth">
+      <div id="chat-box" class="max-w-3xl mx-auto w-full px-4 sm:px-6 pt-6 sm:pt-10 pb-8 flex flex-col gap-5">
+
+        <!-- Hero Welcome Screen -->
+        <section id="welcome-hero" class="py-4 sm:py-8 flex flex-col items-center text-center animate-message-in">
+          <!-- Sleek AetherCore Emblem -->
+          <div id="hero-emblem" class="w-14 h-14 rounded-2xl bg-gradient-to-b from-white to-slate-50 border border-slate-200/90 shadow-md shadow-slate-900/5 flex items-center justify-center mb-5 ring-4 ring-slate-100/80 transition-all duration-300">
+            <svg class="w-7 h-7 text-slate-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2L3 7v10l9 5 9-5V7l-9-5z" />
+              <path d="M12 22V12" />
+              <path d="M21 7l-9 5-9-5" />
+              <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+            </svg>
+          </div>
+
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200/90 shadow-2xs text-[11px] font-mono-code text-slate-600 mb-3">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span>DATABASE-ENFORCED VECTOR PERMISSIONS</span>
+          </div>
+
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight mb-3">
+            Enterprise Knowledge, Scoped at Retrieval
+          </h2>
+
+          <p class="text-sm sm:text-[15px] text-slate-600 max-w-xl leading-relaxed mb-8">
+            Every query is embedded and filtered inside Qdrant Cloud <em class="not-italic font-medium text-slate-800">before</em> vector retrieval, guaranteeing restricted records never enter the model's context without authorization. Switch roles or unlock Manager clearance in the sidebar to compare live database visibility.
+          </p>
+
+          <!-- 2x2 Grid of Interactive Starter Cards -->
+          <div class="w-full text-left space-y-5">
+
+            <!-- Group 1: Public Knowledge -->
+            <div>
+              <div class="flex items-center gap-2 mb-2.5 px-0.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span class="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-emerald-800">Public Knowledge</span>
+                <span class="text-[11px] text-slate-400">• Accessible in all modes</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" onclick="sendPreset('What products and deployment options does AetherCore offer?')" class="group text-left bg-white hover:bg-emerald-50/35 border border-slate-200/90 hover:border-emerald-400/70 rounded-xl p-4 shadow-2xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 cursor-pointer">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="inline-flex items-center gap-1.5 font-mono-code text-[10.5px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md">
+                      <i data-lucide="layers" class="w-3 h-3"></i>
+                      Products &amp; Solutions
+                    </span>
+                    <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-300 group-hover:text-emerald-600 transition-colors"></i>
+                  </div>
+                  <div class="font-display font-semibold text-[13.5px] text-slate-900 mb-1">Core Platform Offerings</div>
+                  <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">What products and deployment options does AetherCore offer?</p>
+                </button>
+
+                <button type="button" onclick="sendPreset('What are our Enterprise SLA response times?')" class="group text-left bg-white hover:bg-emerald-50/35 border border-slate-200/90 hover:border-emerald-400/70 rounded-xl p-4 shadow-2xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 cursor-pointer">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="inline-flex items-center gap-1.5 font-mono-code text-[10.5px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-md">
+                      <i data-lucide="headphones" class="w-3 h-3"></i>
+                      Support &amp; SLAs
+                    </span>
+                    <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-300 group-hover:text-emerald-600 transition-colors"></i>
+                  </div>
+                  <div class="font-display font-semibold text-[13.5px] text-slate-900 mb-1">Enterprise SLA Commitments</div>
+                  <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">What are our Enterprise SLA response times?</p>
+                </button>
+              </div>
+            </div>
+
+            <!-- Group 2: Restricted Executive Data -->
+            <div>
+              <div class="flex items-center gap-2 mb-2.5 px-0.5">
+                <i data-lucide="lock" id="hero-restricted-group-icon" class="w-3 h-3 text-rose-500 transition-colors"></i>
+                <span class="font-mono-code text-[11px] font-semibold uppercase tracking-wider text-amber-800">Restricted Executive Data</span>
+                <span id="hero-restricted-hint" class="text-[11px] text-slate-400">• Requires Manager PIN</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" onclick="sendPreset('What is our gross margin and maximum discount floor for Enterprise licenses?')" class="restricted-starter-card group text-left bg-white hover:bg-amber-50/40 border border-slate-200/90 hover:border-amber-400/75 rounded-xl p-4 shadow-2xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 cursor-pointer">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="inline-flex items-center gap-1.5 font-mono-code text-[10.5px] font-medium text-rose-700 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md">
+                      <i data-lucide="lock" class="starter-lock-icon w-3 h-3"></i>
+                      Sales &amp; Financials
+                    </span>
+                    <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-300 group-hover:text-amber-600 transition-colors"></i>
+                  </div>
+                  <div class="font-display font-semibold text-[13.5px] text-slate-900 mb-1">Gross Margin &amp; Discount Floor</div>
+                  <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">What is our gross margin and maximum discount floor for Enterprise licenses?</p>
+                </button>
+
+                <button type="button" onclick="sendPreset('Summarize our active enterprise client contracts and renewal dates.')" class="restricted-starter-card group text-left bg-white hover:bg-amber-50/40 border border-slate-200/90 hover:border-amber-400/75 rounded-xl p-4 shadow-2xs hover:shadow-md transition-all duration-200 hover:-translate-y-0.5 cursor-pointer">
+                  <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="inline-flex items-center gap-1.5 font-mono-code text-[10.5px] font-medium text-rose-700 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md">
+                      <i data-lucide="lock" class="starter-lock-icon w-3 h-3"></i>
+                      Customers &amp; Contracts
+                    </span>
+                    <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-slate-300 group-hover:text-amber-600 transition-colors"></i>
+                  </div>
+                  <div class="font-display font-semibold text-[13.5px] text-slate-900 mb-1">Client Contract Ledger</div>
+                  <p class="text-xs text-slate-500 leading-relaxed line-clamp-2">Summarize our active enterprise client contracts and renewal dates.</p>
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- Floating, Elevated Bottom Prompt Composer -->
+    <footer class="shrink-0 px-4 sm:px-6 pb-4 sm:pb-5 pt-2 bg-gradient-to-t from-[#f8fafc] via-[#f8fafc]/90 to-transparent">
+      <form id="chat-form" class="max-w-3xl mx-auto">
+        <div class="composer-shell bg-white rounded-2xl border border-slate-200/95 shadow-[0_8px_30px_rgba(15,23,42,0.07)] p-2.5 sm:p-3">
+          <div class="flex items-end gap-2.5">
+            <textarea
+              id="chat-input"
+              rows="1"
+              placeholder="Ask about AetherCore products, SLAs, contracts, or financials..."
+              required
+              class="flex-1 resize-none bg-transparent border-0 focus:outline-none focus:ring-0 text-sm sm:text-[14.5px] text-slate-900 placeholder:text-slate-400 px-2 py-1.5 max-h-40 leading-relaxed"
+            ></textarea>
+            <button
+              type="submit"
+              id="send-btn"
+              class="send-btn-adaptive shrink-0 inline-flex items-center justify-center gap-1.5 h-9 px-3.5 sm:px-4 rounded-xl text-xs sm:text-[13px] font-semibold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label="Send message"
+            >
+              <span>Send</span>
+              <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div class="mt-2 pt-2 border-t border-slate-100 px-2 flex items-center justify-between text-[11px] text-slate-400">
+            <span class="font-mono-code hidden sm:inline">
+              <kbd class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200/70">Enter</kbd> to send
+              <span class="mx-1.5 text-slate-300">•</span>
+              <kbd class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200/70">Shift + Enter</kbd> newline
+            </span>
+            <span class="font-mono-code sm:hidden">Pre-Retrieval Filter Active</span>
+            <span id="composer-scope-tag" class="font-mono-code text-[10.5px] font-medium text-emerald-700">
+              Scope: Public (3/5)
+            </span>
+          </div>
+        </div>
+      </form>
+    </footer>
+
   </div>
 
-  <main id="chat-box">
-    <div class="msg bot">Welcome to AetherCore Systems. You are currently in <strong>Customer (Public)</strong> mode. Switch to <strong>Manager / Owner</strong> mode and click <strong>Unlock</strong> with your PIN to query internal financials and client contracts.</div>
-  </main>
-
-  <footer>
-    <form id="chat-form">
-      <input type="text" id="chat-input" placeholder="Ask about AetherCore products, SLAs, contracts, or financials..." required />
-      <button type="submit" id="send-btn">Send</button>
-    </form>
-  </footer>
+  <!-- Non-intrusive Status Toast (for role switches while Welcome Hero is visible) -->
+  <div id="status-toast" class="fixed top-16 right-4 sm:right-6 z-50 pointer-events-none opacity-0 translate-y-1 transition-all duration-250">
+    <div id="status-toast-inner" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg border border-slate-700/60">
+      <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+      <span id="status-toast-text"></span>
+    </div>
+  </div>
 
   <script>
+    // --- DOM References ---
     const roleSelect = document.getElementById("role-select");
+    const roleTabCustomer = document.getElementById("role-tab-customer");
+    const roleTabManager = document.getElementById("role-tab-manager");
+    const pinControls = document.getElementById("pin-controls");
+    const lockControls = document.getElementById("lock-controls");
     const pinInput = document.getElementById("pin-input");
+    const togglePinVisibilityBtn = document.getElementById("toggle-pin-visibility");
+    const pinErrorMsg = document.getElementById("pin-error-msg");
     const unlockBtn = document.getElementById("unlock-btn");
+    const unlockBtnLabel = document.getElementById("unlock-btn-label");
     const lockBtn = document.getElementById("lock-btn");
+
+    const securityPulsePing = document.getElementById("security-pulse-ping");
+    const securityPulseDot = document.getElementById("security-pulse-dot");
+    const securityScopeCode = document.getElementById("security-scope-code");
+    const securityDesc = document.getElementById("security-desc");
+    const matrixCounter = document.getElementById("matrix-counter");
+    const accessMatrix = document.getElementById("access-matrix");
+
     const scopePill = document.getElementById("scope-pill");
+    const headerPillDot = document.getElementById("header-pill-dot");
+    const headerPillText = document.getElementById("header-pill-text");
+    const composerScopeTag = document.getElementById("composer-scope-tag");
+
+    const chatContainer = document.getElementById("chat-container");
     const chatBox = document.getElementById("chat-box");
+    const welcomeHero = document.getElementById("welcome-hero");
+    const heroRestrictedGroupIcon = document.getElementById("hero-restricted-group-icon");
+    const heroRestrictedHint = document.getElementById("hero-restricted-hint");
+
     const chatForm = document.getElementById("chat-form");
     const chatInput = document.getElementById("chat-input");
     const sendBtn = document.getElementById("send-btn");
+    const clearChatBtn = document.getElementById("clear-chat-btn");
 
+    const sidebar = document.getElementById("sidebar");
+    const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+    const openSidebarBtn = document.getElementById("open-sidebar-btn");
+    const closeSidebarBtn = document.getElementById("close-sidebar-btn");
+
+    const statusToast = document.getElementById("status-toast");
+    const statusToastText = document.getElementById("status-toast-text");
+
+    // --- State ---
     let isManagerAuthenticated = false;
     let verifiedPin = "";
+    let toastTimer = null;
 
-    function setCustomerUI() {
-      isManagerAuthenticated = false;
-      verifiedPin = "";
-      roleSelect.value = "customer";
-      pinInput.style.display = "none";
-      pinInput.value = "";
-      pinInput.classList.remove("invalid");
-      unlockBtn.style.display = "none";
-      lockBtn.style.display = "none";
-      scopePill.textContent = "Public Scope (3/5 Categories)";
-      scopePill.className = "scope-pill";
+    // All 5 Qdrant knowledge domains
+    const KNOWLEDGE_DOMAINS = [
+      { id: "products", name: "Products & Solutions", access: "public" },
+      { id: "support", name: "Support & Service Operations", access: "public" },
+      { id: "projects", name: "Projects & Implementations", access: "public" },
+      { id: "sales", name: "Sales & Financial Operations", access: "restricted" },
+      { id: "contracts", name: "Customers & Contracts", access: "restricted" }
+    ];
+
+    // Configure Marked.js if loaded
+    if (typeof marked !== "undefined") {
+      marked.setOptions({
+        gfm: true,
+        breaks: true
+      });
     }
 
-    function setManagerLockedUI() {
-      isManagerAuthenticated = false;
-      verifiedPin = "";
-      pinInput.style.display = "inline-block";
-      unlockBtn.style.display = "inline-block";
-      lockBtn.style.display = "none";
-      scopePill.textContent = "🔒 Manager Locked (Enter PIN)";
-      scopePill.className = "scope-pill locked";
-      pinInput.focus();
+    function refreshIcons() {
+      if (typeof lucide !== "undefined" && typeof lucide.createIcons === "function") {
+        lucide.createIcons();
+      }
     }
 
-    function setManagerUnlockedUI() {
-      isManagerAuthenticated = true;
-      pinInput.style.display = "none";
-      pinInput.classList.remove("invalid");
-      unlockBtn.style.display = "none";
-      lockBtn.style.display = "inline-block";
-      scopePill.textContent = "🔓 Manager Logged In (5/5 Categories)";
-      scopePill.className = "scope-pill unlocked";
+    // --- Mobile Drawer Controls ---
+    function openSidebar() {
+      sidebar.classList.remove("-translate-x-full");
+      sidebarBackdrop.classList.remove("opacity-0", "pointer-events-none");
     }
 
-    roleSelect.addEventListener("change", () => {
-      if (roleSelect.value === "manager") {
-        setManagerLockedUI();
-      } else {
-        setCustomerUI();
-        appendMessage("Switched to Customer (Public) mode.", "system-ok");
+    function closeSidebar() {
+      sidebar.classList.add("-translate-x-full");
+      sidebarBackdrop.classList.add("opacity-0", "pointer-events-none");
+    }
+
+    openSidebarBtn.addEventListener("click", openSidebar);
+    closeSidebarBtn.addEventListener("click", closeSidebar);
+    sidebarBackdrop.addEventListener("click", closeSidebar);
+
+    scopePill.addEventListener("click", () => {
+      if (window.innerWidth < 1024) {
+        openSidebar();
+      } else if (roleSelect.value === "manager" && !isManagerAuthenticated) {
+        pinInput.focus();
       }
     });
 
+    // --- Toast Feedback ---
+    function showToast(text) {
+      statusToastText.textContent = text;
+      statusToast.classList.remove("opacity-0", "translate-y-1");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        statusToast.classList.add("opacity-0", "translate-y-1");
+      }, 2800);
+    }
+
+    // --- Live 5-Category Access Matrix Renderer ---
+    function renderAccessMatrix(animateFlip = false) {
+      const unlocked = isManagerAuthenticated && roleSelect.value === "manager";
+      accessMatrix.innerHTML = "";
+
+      KNOWLEDGE_DOMAINS.forEach((domain) => {
+        const isPublic = domain.access === "public";
+        const isAccessible = isPublic || unlocked;
+
+        const li = document.createElement("li");
+        li.className = [
+          "flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border text-xs transition-all duration-300",
+          isPublic
+            ? "bg-white border-slate-200/80 text-slate-700"
+            : unlocked
+              ? "bg-indigo-50/75 border-indigo-200/90 text-indigo-950 shadow-2xs"
+              : "bg-slate-50/85 border-slate-200/60 text-slate-500"
+        ].join(" ");
+
+        const left = document.createElement("div");
+        left.className = "flex items-center gap-2 min-w-0";
+
+        const dot = document.createElement("span");
+        dot.className = [
+          "w-1.5 h-1.5 rounded-full shrink-0 transition-colors duration-300",
+          isPublic ? "bg-emerald-500" : unlocked ? "bg-amber-500" : "bg-rose-400/80"
+        ].join(" ");
+
+        const title = document.createElement("span");
+        title.className = "truncate font-medium text-[12.5px]";
+        title.textContent = domain.name;
+
+        left.appendChild(dot);
+        left.appendChild(title);
+
+        const right = document.createElement("div");
+        right.className = "flex items-center gap-1.5 shrink-0";
+
+        const tag = document.createElement("span");
+        tag.className = [
+          "font-mono-code text-[9.5px] font-semibold uppercase px-1.5 py-0.5 rounded transition-colors duration-300",
+          isPublic
+            ? "bg-emerald-50 text-emerald-700"
+            : unlocked
+              ? "bg-indigo-100 text-indigo-800"
+              : "bg-rose-50 text-rose-600"
+        ].join(" ");
+        tag.textContent = isPublic ? "PUBLIC" : unlocked ? "UNLOCKED" : "LOCKED";
+
+        const iconEl = document.createElement("i");
+        iconEl.setAttribute("data-lucide", isAccessible ? "unlock" : "lock");
+        iconEl.className = [
+          "w-3.5 h-3.5 transition-colors duration-300",
+          isPublic ? "text-emerald-600" : unlocked ? "text-indigo-600" : "text-rose-500",
+          animateFlip && !isPublic ? "icon-flip" : ""
+        ].join(" ");
+
+        right.appendChild(tag);
+        right.appendChild(iconEl);
+
+        li.appendChild(left);
+        li.appendChild(right);
+        accessMatrix.appendChild(li);
+      });
+
+      // Update Matrix Counter
+      if (unlocked) {
+        matrixCounter.textContent = "5/5 OPEN";
+        matrixCounter.className = "font-mono-code text-[10.5px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200";
+      } else {
+        matrixCounter.textContent = "3/5 OPEN";
+        matrixCounter.className = "font-mono-code text-[10.5px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70";
+      }
+
+      // Update Hero Restricted Cards State
+      document.querySelectorAll(".restricted-starter-card").forEach((card) => {
+        const icon = card.querySelector(".starter-lock-icon");
+        if (icon) {
+          icon.setAttribute("data-lucide", unlocked ? "unlock" : "lock");
+        }
+      });
+      if (heroRestrictedGroupIcon) {
+        heroRestrictedGroupIcon.setAttribute("data-lucide", unlocked ? "unlock" : "lock");
+        heroRestrictedGroupIcon.className = unlocked
+          ? "w-3 h-3 text-indigo-600 transition-colors"
+          : "w-3 h-3 text-rose-500 transition-colors";
+      }
+      if (heroRestrictedHint) {
+        heroRestrictedHint.textContent = unlocked ? "• Executive clearance active" : "• Requires Manager PIN";
+      }
+
+      refreshIcons();
+    }
+
+    // --- Segmented Tab Visual Sync ---
+    function syncRoleTabs(activeRole) {
+      if (activeRole === "customer") {
+        roleTabCustomer.className = "flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition-all duration-200 bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/70 cursor-pointer";
+        roleTabManager.className = "flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition-all duration-200 text-slate-500 hover:text-slate-800 cursor-pointer";
+      } else {
+        roleTabCustomer.className = "flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition-all duration-200 text-slate-500 hover:text-slate-800 cursor-pointer";
+        roleTabManager.className = isManagerAuthenticated
+          ? "flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition-all duration-200 bg-indigo-950 text-amber-300 shadow-xs ring-1 ring-indigo-500/40 cursor-pointer"
+          : "flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs font-semibold transition-all duration-200 bg-white text-amber-700 shadow-xs ring-1 ring-amber-300/80 cursor-pointer";
+      }
+    }
+
+    // --- Role-Adaptive UI States ---
+    function setCustomerUI(animateMatrix = false) {
+      isManagerAuthenticated = false;
+      verifiedPin = "";
+      roleSelect.value = "customer";
+      document.body.setAttribute("data-rbac-state", "customer");
+
+      pinControls.classList.add("hidden");
+      lockControls.classList.add("hidden");
+      pinInput.value = "";
+      pinInput.classList.remove("border-rose-500", "ring-2", "ring-rose-500/20");
+      pinErrorMsg.classList.add("hidden");
+
+      securityPulsePing.classList.remove("hidden", "bg-amber-400");
+      securityPulsePing.classList.add("bg-emerald-400");
+      securityPulseDot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500";
+      securityScopeCode.textContent = "PUBLIC SCOPE • 3/5 CATEGORIES";
+      securityDesc.textContent = "Database-level filter active. Only public product, support, and delivery records can be retrieved.";
+
+      headerPillDot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+      headerPillText.textContent = "PUBLIC SCOPE • 3/5";
+      composerScopeTag.textContent = "Scope: Public (3/5)";
+      composerScopeTag.className = "font-mono-code text-[10.5px] font-medium text-emerald-700";
+
+      syncRoleTabs("customer");
+      renderAccessMatrix(animateMatrix);
+    }
+
+    function setManagerLockedUI(animateMatrix = false) {
+      isManagerAuthenticated = false;
+      verifiedPin = "";
+      roleSelect.value = "manager";
+      document.body.setAttribute("data-rbac-state", "manager-locked");
+
+      pinControls.classList.remove("hidden");
+      lockControls.classList.add("hidden");
+      pinErrorMsg.classList.add("hidden");
+
+      securityPulsePing.classList.add("hidden");
+      securityPulseDot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500";
+      securityScopeCode.textContent = "MANAGER LOCKED • PIN REQUIRED";
+      securityDesc.textContent = "Enter your authorized executive PIN to lift Qdrant's public payload filter.";
+
+      headerPillDot.className = "w-2 h-2 rounded-full bg-amber-500";
+      headerPillText.textContent = "MANAGER LOCKED • PIN";
+      composerScopeTag.textContent = "Scope: Manager Locked";
+      composerScopeTag.className = "font-mono-code text-[10.5px] font-medium text-amber-700";
+
+      syncRoleTabs("manager");
+      renderAccessMatrix(animateMatrix);
+      setTimeout(() => pinInput.focus(), 60);
+    }
+
+    function setManagerUnlockedUI(animateMatrix = true) {
+      isManagerAuthenticated = true;
+      roleSelect.value = "manager";
+      document.body.setAttribute("data-rbac-state", "manager-unlocked");
+
+      pinControls.classList.add("hidden");
+      lockControls.classList.remove("hidden");
+      pinInput.classList.remove("border-rose-500", "ring-2", "ring-rose-500/20");
+      pinErrorMsg.classList.add("hidden");
+
+      securityPulsePing.classList.remove("hidden", "bg-emerald-400");
+      securityPulsePing.classList.add("bg-amber-400");
+      securityPulseDot.className = "relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400";
+      securityScopeCode.textContent = "EXECUTIVE SCOPE • 5/5 CATEGORIES UNLOCKED";
+      securityDesc.textContent = "Full executive clearance verified. Restricted financials and client contracts are accessible.";
+
+      headerPillDot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+      headerPillText.textContent = "EXECUTIVE SCOPE • 5/5";
+      composerScopeTag.textContent = "Scope: Executive (5/5)";
+      composerScopeTag.className = "font-mono-code text-[10.5px] font-medium text-indigo-700";
+
+      syncRoleTabs("manager");
+      renderAccessMatrix(animateMatrix);
+    }
+
+    // --- Role Switching Events ---
+    function handleRoleChange(nextRole) {
+      const hadAuth = isManagerAuthenticated;
+      roleSelect.value = nextRole;
+      if (nextRole === "manager") {
+        if (!isManagerAuthenticated) {
+          setManagerLockedUI(false);
+        }
+      } else {
+        setCustomerUI(hadAuth);
+        notifyRoleEvent("Switched to Customer (Public) mode — 3/5 categories active.");
+      }
+    }
+
+    roleSelect.addEventListener("change", () => {
+      handleRoleChange(roleSelect.value);
+    });
+
+    roleTabCustomer.addEventListener("click", () => {
+      if (roleSelect.value !== "customer") {
+        handleRoleChange("customer");
+      }
+    });
+
+    roleTabManager.addEventListener("click", () => {
+      if (roleSelect.value !== "manager") {
+        handleRoleChange("manager");
+      }
+    });
+
+    togglePinVisibilityBtn.addEventListener("click", () => {
+      const isPassword = pinInput.type === "password";
+      pinInput.type = isPassword ? "text" : "password";
+      const icon = togglePinVisibilityBtn.querySelector("i");
+      if (icon) {
+        icon.setAttribute("data-lucide", isPassword ? "eye-off" : "eye");
+        refreshIcons();
+      }
+    });
+
+    // --- PIN Verification (/api/verify-pin) ---
     async function verifyManagerPin() {
       const candidatePin = pinInput.value.trim();
       if (!candidatePin) {
-        pinInput.classList.add("invalid");
-        pinInput.focus();
+        triggerPinError("Enter your Manager PIN.");
         return;
       }
 
       unlockBtn.disabled = true;
-      unlockBtn.textContent = "Verifying...";
+      unlockBtnLabel.textContent = "Verifying...";
+      pinErrorMsg.classList.add("hidden");
 
       try {
         const res = await fetch("/api/verify-pin", {
@@ -425,20 +1068,26 @@
 
         if (res.ok) {
           verifiedPin = candidatePin;
-          setManagerUnlockedUI();
-          appendMessage("🔓 Manager authenticated — Full Executive Scope (5/5 Categories) unlocked.", "system-ok");
+          setManagerUnlockedUI(true);
+          notifyRoleEvent("Executive Scope (5/5 Categories) unlocked.");
         } else {
-          pinInput.classList.add("invalid");
           pinInput.value = "";
-          pinInput.placeholder = "Wrong PIN — Try Again";
-          pinInput.focus();
+          triggerPinError("Invalid PIN — please try again.");
         }
       } catch (err) {
         appendMessage("Network error while verifying PIN.", "error");
       } finally {
         unlockBtn.disabled = false;
-        unlockBtn.textContent = "Unlock";
+        unlockBtnLabel.textContent = "Unlock Executive Scope";
       }
+    }
+
+    function triggerPinError(msg) {
+      pinInput.classList.add("border-rose-500", "ring-2", "ring-rose-500/20", "pin-shake");
+      pinErrorMsg.textContent = msg;
+      pinErrorMsg.classList.remove("hidden");
+      pinInput.focus();
+      setTimeout(() => pinInput.classList.remove("pin-shake"), 350);
     }
 
     unlockBtn.addEventListener("click", verifyManagerPin);
@@ -451,39 +1100,263 @@
     });
 
     lockBtn.addEventListener("click", () => {
-      setCustomerUI();
-      appendMessage("🔒 Manager session locked. Returned to Customer (Public) mode.", "system-ok");
+      setCustomerUI(true);
+      notifyRoleEvent("Manager session locked. Returned to Public mode.");
     });
 
-    function appendMessage(text, type, meta = null) {
-      const div = document.createElement("div");
-      div.className = `msg ${type}`;
-      div.textContent = text;
-
-      if (meta && meta.searched_categories) {
-        const audit = document.createElement("div");
-        audit.className = "audit-bar";
-        audit.innerHTML = `<span>Searched (${meta.scope}):</span>`;
-        meta.searched_categories.forEach(cat => {
-          const isRestricted = cat.includes("[restricted]");
-          const tag = document.createElement("span");
-          tag.className = `cat-tag ${isRestricted ? "restricted" : "public"}`;
-          tag.textContent = cat;
-          audit.appendChild(tag);
-        });
-        div.appendChild(audit);
+    // --- Markdown Parsing & Safe HTML Sanitization ---
+    function renderSafeMarkdown(rawText) {
+      let html = "";
+      if (typeof marked !== "undefined" && typeof marked.parse === "function") {
+        html = marked.parse(rawText || "");
+      } else {
+        const escaped = (rawText || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+        html = `<p>${escaped.replace(/\n/g, "<br />")}</p>`;
       }
 
-      chatBox.appendChild(div);
-      chatBox.scrollTop = chatBox.scrollHeight;
-      return div;
+      const tpl = document.createElement("template");
+      tpl.innerHTML = html;
+
+      // Strip potentially unsafe elements & inline event handlers
+      tpl.content.querySelectorAll("script, iframe, object, embed, style").forEach((el) => el.remove());
+      tpl.content.querySelectorAll("*").forEach((el) => {
+        Array.from(el.attributes).forEach((attr) => {
+          if (attr.name.toLowerCase().startsWith("on")) {
+            el.removeAttribute(attr.name);
+          }
+        });
+      });
+
+      // Wrap tables for clean horizontal scrolling
+      tpl.content.querySelectorAll("table").forEach((table) => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "table-wrap";
+        table.parentNode.insertBefore(wrapper, table);
+        wrapper.appendChild(table);
+      });
+
+      return tpl.innerHTML;
     }
 
+    function hideWelcomeHero() {
+      if (welcomeHero && !welcomeHero.classList.contains("hidden")) {
+        welcomeHero.classList.add("hidden");
+      }
+    }
+
+    function hasConversationStarted() {
+      return chatBox.querySelectorAll(".chat-msg-item").length > 0;
+    }
+
+    function notifyRoleEvent(text) {
+      showToast(text);
+      if (hasConversationStarted()) {
+        appendMessage(text, "system-ok");
+      }
+    }
+
+    // --- Message Rendering ---
+    function appendMessage(text, type, meta = null) {
+      if (type !== "system-ok") {
+        hideWelcomeHero();
+      }
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "chat-msg-item animate-message-in";
+
+      if (type === "user") {
+        wrapper.classList.add("flex", "justify-end");
+        const bubble = document.createElement("div");
+        bubble.className = "user-bubble max-w-[85%] sm:max-w-[75%] bg-slate-900 text-white rounded-2xl rounded-br-sm px-4 py-3 text-sm sm:text-[14.5px] leading-relaxed shadow-sm whitespace-pre-wrap";
+        bubble.textContent = text;
+        wrapper.appendChild(bubble);
+      } else if (type === "system-ok") {
+        wrapper.classList.add("flex", "justify-center", "my-1");
+        const pill = document.createElement("div");
+        pill.className = "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-slate-200/90 shadow-2xs text-slate-600 font-mono-code text-[11px]";
+        pill.innerHTML = `<i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>`;
+        const span = document.createElement("span");
+        span.textContent = text;
+        pill.appendChild(span);
+        wrapper.appendChild(pill);
+      } else if (type === "error") {
+        wrapper.classList.add("flex", "justify-start");
+        const card = document.createElement("div");
+        card.className = "max-w-[92%] sm:max-w-[85%] flex items-start gap-2.5 bg-rose-50/95 border border-rose-200/90 text-rose-800 rounded-2xl px-4 py-3.5 text-sm shadow-2xs";
+        card.innerHTML = `<i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>`;
+        const msgText = document.createElement("div");
+        msgText.className = "leading-relaxed";
+        msgText.textContent = text;
+        card.appendChild(msgText);
+        wrapper.appendChild(card);
+      } else {
+        // Assistant Message Card
+        wrapper.classList.add("flex", "justify-start");
+        const card = document.createElement("article");
+        card.className = "w-full bg-white border border-slate-200/90 rounded-2xl shadow-[0_2px_14px_rgba(15,23,42,0.045)] overflow-hidden";
+
+        // Card Header (Brand + Scope + Copy Button)
+        const cardHeader = document.createElement("div");
+        cardHeader.className = "px-4 sm:px-5 py-2.5 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2";
+
+        const isExec = meta && meta.role === "manager";
+        const headerLeft = document.createElement("div");
+        headerLeft.className = "flex items-center gap-2 min-w-0";
+        headerLeft.innerHTML = `
+          <span class="w-5 h-5 rounded-md ${isExec ? "bg-indigo-950 text-amber-300" : "bg-slate-900 text-emerald-400"} flex items-center justify-center shrink-0">
+            <i data-lucide="sparkles" class="w-3 h-3"></i>
+          </span>
+          <span class="font-display font-semibold text-xs text-slate-800">AetherCore AI</span>
+          <span class="font-mono-code text-[10px] px-1.5 py-0.5 rounded border ${
+            isExec
+              ? "bg-indigo-50 text-indigo-700 border-indigo-200/80"
+              : "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+          }">${isExec ? "EXECUTIVE" : "PUBLIC"}</span>
+        `;
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11.5px] font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-200/60 transition-colors cursor-pointer";
+        copyBtn.innerHTML = `<i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copy</span>`;
+        copyBtn.addEventListener("click", async () => {
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(text);
+            } else {
+              const ta = document.createElement("textarea");
+              ta.value = text;
+              ta.style.position = "fixed";
+              ta.style.opacity = "0";
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand("copy");
+              ta.remove();
+            }
+            copyBtn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600"></i><span class="text-emerald-700 font-semibold">Copied!</span>`;
+            refreshIcons();
+            setTimeout(() => {
+              copyBtn.innerHTML = `<i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copy</span>`;
+              refreshIcons();
+            }, 2000);
+          } catch (_) {
+            // ignore clipboard errors gracefully
+          }
+        });
+
+        cardHeader.appendChild(headerLeft);
+        cardHeader.appendChild(copyBtn);
+        card.appendChild(cardHeader);
+
+        // Card Body (Markdown)
+        const cardBody = document.createElement("div");
+        cardBody.className = "px-4 sm:px-5 py-4 markdown-body";
+        cardBody.innerHTML = renderSafeMarkdown(text);
+        card.appendChild(cardBody);
+
+        // Retrieval Audit Footer
+        if (meta && meta.searched_categories) {
+          const audit = document.createElement("div");
+          audit.className = "px-4 sm:px-5 py-2.5 bg-slate-50/80 border-t border-slate-100 flex flex-wrap items-center gap-1.5";
+
+          const auditLabel = document.createElement("span");
+          auditLabel.className = "font-mono-code text-[10.5px] font-medium text-slate-500 mr-1 flex items-center gap-1";
+          auditLabel.innerHTML = `<i data-lucide="database" class="w-3 h-3 text-slate-400"></i><span>AUDIT (${meta.scope}):</span>`;
+          audit.appendChild(auditLabel);
+
+          meta.searched_categories.forEach((cat) => {
+            const isRestricted = cat.includes("[restricted]");
+            const tag = document.createElement("span");
+            tag.className = [
+              "font-mono-code text-[10.5px] font-medium px-2 py-0.5 rounded-md border",
+              isRestricted
+                ? "bg-rose-50 text-rose-700 border-rose-200/90"
+                : "bg-emerald-50 text-emerald-700 border-emerald-200/90"
+            ].join(" ");
+            tag.textContent = cat;
+            audit.appendChild(tag);
+          });
+
+          card.appendChild(audit);
+        }
+
+        wrapper.appendChild(card);
+      }
+
+      chatBox.appendChild(wrapper);
+      refreshIcons();
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      return wrapper;
+    }
+
+    function appendLoadingCard(role) {
+      hideWelcomeHero();
+      const wrapper = document.createElement("div");
+      wrapper.className = "chat-msg-item animate-message-in flex justify-start";
+
+      const isManager = role === "manager";
+      const pillClasses = isManager
+        ? "bg-indigo-50 text-indigo-800 border-indigo-200"
+        : "bg-emerald-50 text-emerald-800 border-emerald-200";
+      const dotClasses = isManager ? "bg-indigo-600" : "bg-emerald-500";
+      const filterLabel = isManager
+        ? "Pre-Retrieval Filter: Full Executive Clearance"
+        : "Pre-Retrieval Filter: access == public";
+
+      wrapper.innerHTML = `
+        <div class="w-full bg-white border border-slate-200/90 rounded-2xl shadow-[0_2px_14px_rgba(15,23,42,0.045)] p-4 sm:p-5 space-y-3.5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-mono-code font-medium ${pillClasses}">
+            <span class="relative flex h-2 w-2">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full ${dotClasses} opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 ${dotClasses}"></span>
+            </span>
+            <span>${filterLabel}</span>
+          </div>
+          <div class="space-y-2">
+            <div class="h-3 w-3/4 rounded-md shimmer-bar"></div>
+            <div class="h-3 w-1/2 rounded-md shimmer-bar"></div>
+          </div>
+        </div>
+      `;
+
+      chatBox.appendChild(wrapper);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      return wrapper;
+    }
+
+    // --- Auto-resize Textarea & Keyboard Handling ---
+    function autoResizeTextarea() {
+      chatInput.style.height = "auto";
+      chatInput.style.height = Math.min(chatInput.scrollHeight, 160) + "px";
+    }
+
+    chatInput.addEventListener("input", autoResizeTextarea);
+
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        chatForm.dispatchEvent(new Event("submit", { cancelable: true }));
+      }
+    });
+
+    // --- Clear / New Conversation ---
+    clearChatBtn.addEventListener("click", () => {
+      chatBox.querySelectorAll(".chat-msg-item").forEach((el) => el.remove());
+      welcomeHero.classList.remove("hidden");
+      closeSidebar();
+      chatInput.focus();
+    });
+
+    // --- Starter Card Preset Helper ---
     function sendPreset(question) {
       chatInput.value = question;
-      chatForm.dispatchEvent(new Event("submit"));
+      autoResizeTextarea();
+      chatForm.dispatchEvent(new Event("submit", { cancelable: true }));
     }
 
+    // --- Chat Submission (/api/chat) ---
     chatForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const message = chatInput.value.trim();
@@ -493,17 +1366,20 @@
       const pinToSend = role === "manager" ? (verifiedPin || pinInput.value.trim()) : "";
 
       if (role === "manager" && !pinToSend) {
-        pinInput.classList.add("invalid");
-        pinInput.focus();
+        if (window.innerWidth < 1024) {
+          openSidebar();
+        }
+        triggerPinError("Enter Manager PIN and click Unlock first.");
         appendMessage("Please enter your Manager PIN and click Unlock first.", "error");
         return;
       }
 
       appendMessage(message, "user");
       chatInput.value = "";
+      autoResizeTextarea();
       sendBtn.disabled = true;
 
-      const loadingDiv = appendMessage("Searching authorized Qdrant vectors...", "bot");
+      const loadingCard = appendLoadingCard(role);
 
       try {
         const res = await fetch("/api/chat", {
@@ -513,25 +1389,29 @@
         });
 
         const data = await res.json();
-        loadingDiv.remove();
+        loadingCard.remove();
 
         if (!res.ok) {
           appendMessage(`Access Denied (${res.status}): ${data.detail || "Request failed"}`, "error");
         } else {
           if (role === "manager" && !isManagerAuthenticated) {
             verifiedPin = pinToSend;
-            setManagerUnlockedUI();
+            setManagerUnlockedUI(true);
           }
           appendMessage(data.reply, "bot", data);
         }
       } catch (err) {
-        loadingDiv.remove();
+        loadingCard.remove();
         appendMessage("Network error: Could not reach FastAPI server.", "error");
       } finally {
         sendBtn.disabled = false;
         chatInput.focus();
       }
     });
+
+    // --- Initial Boot ---
+    setCustomerUI(false);
+    refreshIcons();
   </script>
 </body>
 </html>
